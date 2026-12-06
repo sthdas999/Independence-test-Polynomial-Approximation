@@ -1,0 +1,322 @@
+############################################################
+# LOCAL POWER STUDY UNDER N^{-1/2} MIXTURE ALTERNATIVES
+# Ordered observations and overlapping finite differences
+############################################################
+
+set.seed(12345)
+
+############################################################
+# 1. Cramer-von Mises independence statistic
+############################################################
+
+cvm_statistic <- function(u, w) {
+
+  N <- length(u)
+
+  if (length(w) != N || N < 5) {
+    stop("Invalid input dimensions.")
+  }
+
+  Fu <- ecdf(u)
+  Fw <- ecdf(w)
+
+  F_joint <- numeric(N)
+
+  for (i in seq_len(N)) {
+    F_joint[i] <- mean(u <= u[i] & w <= w[i])
+  }
+
+  marginal_product <- Fu(u) * Fw(w)
+
+  Tn <- N * mean((F_joint - marginal_product)^2)
+
+  return(Tn)
+}
+
+############################################################
+# 2. Generate observations under the null hypothesis
+############################################################
+
+generate_null <- function(n, d) {
+
+  z <- runif(n)
+
+  eps <- rnorm(n)
+
+  m <- sin(2 * pi * z)
+
+  y <- m + eps
+
+  # Covariate-based ordering
+  ord <- order(z)
+
+  z_ord <- z[ord]
+  y_ord <- y[ord]
+
+  # Ordered d-th forward differences
+  w <- diff(y_ord, differences = d)
+
+  # Corresponding starting covariates
+  u <- z_ord[seq_len(n - d)]
+
+  return(list(u = u, w = w))
+}
+
+############################################################
+# 3. Generate observations under local mixture alternatives
+############################################################
+
+generate_local <- function(n, d, theta, rho = 0.5) {
+
+  z <- runif(n)
+
+  eta <- rnorm(n)
+
+  t_local <- theta / sqrt(n)
+
+  if (t_local > 1) {
+    stop("theta/sqrt(n) must not exceed one.")
+  }
+
+  B <- rbinom(n, size = 1, prob = t_local)
+
+  dependent_error <- rho * qnorm(z) +
+    sqrt(1 - rho^2) * eta
+
+  independent_error <- eta
+
+  eps <- ifelse(
+    B == 1,
+    dependent_error,
+    independent_error
+  )
+
+  m <- sin(2 * pi * z)
+
+  y <- m + eps
+
+  # Covariate-based ordering
+  ord <- order(z)
+
+  z_ord <- z[ord]
+  y_ord <- y[ord]
+
+  # Ordered d-th forward differences
+  w <- diff(y_ord, differences = d)
+
+  # Corresponding starting covariates
+  u <- z_ord[seq_len(n - d)]
+
+  return(list(u = u, w = w))
+}
+
+############################################################
+# 4. Monte Carlo null critical value
+############################################################
+
+estimate_null_critical <- function(
+    n, d, alpha = 0.05, R0 = 2000) {
+
+  null_statistics <- numeric(R0)
+
+  for (b in seq_len(R0)) {
+
+    dat <- generate_null(n = n, d = d)
+
+    null_statistics[b] <- cvm_statistic(
+      dat$u,
+      dat$w
+    )
+  }
+
+  critical_value <- as.numeric(
+    quantile(
+      null_statistics,
+      probs = 1 - alpha,
+      type = 8
+    )
+  )
+
+  empirical_size <- mean(
+    null_statistics > critical_value
+  )
+
+  return(list(
+    critical_value = critical_value,
+    empirical_size = empirical_size,
+    null_statistics = null_statistics
+  ))
+}
+
+############################################################
+# 5. Monte Carlo power under local alternatives
+############################################################
+
+estimate_local_power <- function(
+    n, d, theta, critical_value,
+    rho = 0.5, R1 = 2000) {
+
+  alternative_statistics <- numeric(R1)
+
+  for (b in seq_len(R1)) {
+
+    dat <- generate_local(
+      n = n,
+      d = d,
+      theta = theta,
+      rho = rho
+    )
+
+    alternative_statistics[b] <- cvm_statistic(
+      dat$u,
+      dat$w
+    )
+  }
+
+  power <- mean(
+    alternative_statistics > critical_value
+  )
+
+  mc_se <- sqrt(
+    power * (1 - power) / R1
+  )
+
+  return(list(
+    power = power,
+    mc_se = mc_se,
+    alternative_statistics = alternative_statistics
+  ))
+}
+
+############################################################
+# 6. Simulation settings
+############################################################
+
+sample_sizes <- c(50, 100, 200, 500, 1000)
+
+difference_orders <- c(1, 2, 3)
+
+theta_values <- c(
+  0, 0.5, 1, 1.5, 2,
+  2.5, 3, 3.5, 4
+)
+
+alpha <- 0.05
+rho <- 0.5
+
+R0 <- 2000
+R1 <- 2000
+
+############################################################
+# 7. Main simulation
+############################################################
+
+results <- data.frame()
+
+for (n in sample_sizes) {
+
+  for (d in difference_orders) {
+
+    cat("\nSample size:", n,
+        " Differencing order:", d, "\n")
+
+    # Null calibration
+    null_fit <- estimate_null_critical(
+      n = n,
+      d = d,
+      alpha = alpha,
+      R0 = R0
+    )
+
+    critical_value <- null_fit$critical_value
+
+    cat("Null critical value:",
+        critical_value, "\n")
+
+    cat("Empirical null size:",
+        null_fit$empirical_size, "\n")
+
+    # Local alternatives
+    for (theta in theta_values) {
+
+      power_fit <- estimate_local_power(
+        n = n,
+        d = d,
+        theta = theta,
+        critical_value = critical_value,
+        rho = rho,
+        R1 = R1
+      )
+
+      results <- rbind(
+        results,
+        data.frame(
+          n = n,
+          d = d,
+          theta = theta,
+          critical_value = critical_value,
+          empirical_size = null_fit$empirical_size,
+          power = power_fit$power,
+          MC_SE = power_fit$mc_se
+        )
+      )
+
+      cat(
+        "theta =", theta,
+        " Power =", power_fit$power,
+        " MC SE =", power_fit$mc_se,
+        "\n"
+      )
+    }
+  }
+}
+
+############################################################
+# 8. Save simulation results
+############################################################
+
+write.csv(
+  results,
+  file = "Local_Power_Ordered_Differences.csv",
+  row.names = FALSE
+)
+
+############################################################
+# 9. Display results
+############################################################
+
+print(results)
+
+############################################################
+# 10. Local power plot
+############################################################
+
+library(ggplot2)
+
+power_plot <- ggplot(
+  results,
+  aes(
+    x = theta,
+    y = power,
+    group = interaction(n, d)
+  )
+) +
+  geom_line() +
+  geom_point() +
+  facet_grid(d ~ n) +
+  labs(
+    x = expression(theta),
+    y = "Empirical rejection probability",
+    title = "Local Power under Mixture Alternatives"
+  ) +
+  theme_bw()
+
+print(power_plot)
+
+ggsave(
+  filename = "Local_Power_Ordered_Differences.png",
+  plot = power_plot,
+  width = 12,
+  height = 8,
+  dpi = 300
+)
