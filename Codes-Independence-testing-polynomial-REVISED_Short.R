@@ -8,6 +8,39 @@ r_values <- 1:10
 d_values <- 1:4
 
 theta_values <- c(0.5, 1, 1.5, 2)
+estimate_rejection_probability <- function(
+    n,
+    r,
+    d,
+    theta,
+    R = 1000,
+    B = 500,
+    alpha = 0.05
+) {
+  
+  rejection <- numeric(R)
+  
+  statistic <- numeric(R)
+  
+  critical_value <- numeric(R)
+  
+  for (rep in seq_len(R)) {
+    
+    result <- one_replication(
+      n = n,
+      r = r,
+      d = d,
+      theta = theta,
+      alpha = alpha,
+      B = B
+    )
+    
+    statistic[rep] <- result["statistic"]
+    
+    critical_value[rep] <- result["critical_value"]
+    
+    rejection[rep] <- result["reject"]
+  }
 run_simulation_for_n <- function(n_current) {
   
   cat("\n")
