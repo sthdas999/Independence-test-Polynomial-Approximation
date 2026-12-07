@@ -1,0 +1,945 @@
+
+#####################################################################
+## SAMPLE-SIZE-WISE SIMULATION FUNCTION
+#####################################################################
+#n_values <- c(100, 200, 300, 500)
+run_simulation_for_n <- function(n_current) {
+  
+  cat("\n")
+  cat("############################################################\n")
+  cat("SIMULATION FOR SAMPLE SIZE n =", n_current, "\n")
+  cat("############################################################\n")
+  
+  ###################################################################
+  ## A1. EMPIRICAL SIZE STUDY
+  ###################################################################
+  
+  size_results <- list()
+  counter <- 1
+  
+  for (r in r_values) {
+    
+    for (d in d_values) {
+      
+      cat(
+        "SIZE:",
+        "n =", n_current,
+        "r =", r,
+        "d =", d,
+        "\n"
+      )
+      
+      size_results[[counter]] <-
+        estimate_rejection_probability(
+          n = n_current,
+          r = r,
+          d = d,
+          theta = 0,
+          R = R,
+          B = B,
+          alpha = alpha
+        )
+      
+      counter <- counter + 1
+    }
+  }
+  
+  size_results <- do.call(rbind, size_results)
+  rownames(size_results) <- NULL
+  
+  size_results$size_distortion <-
+    size_results$rejection_probability - alpha
+  
+  size_results$absolute_size_distortion <-
+    abs(size_results$size_distortion)
+  
+  cat("\nEMPIRICAL SIZE RESULTS: n =", n_current, "\n")
+  print(size_results)
+  
+  write.csv(
+    size_results,
+    paste0("Empirical_Size_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A2. EMPIRICAL POWER STUDY
+  ###################################################################
+  
+  power_results <- list()
+  counter <- 1
+  
+  for (theta in theta_values) {
+    
+    for (r in r_values) {
+      
+      for (d in d_values) {
+        
+        cat(
+          "POWER:",
+          "n =", n_current,
+          "theta =", theta,
+          "r =", r,
+          "d =", d,
+          "\n"
+        )
+        
+        power_results[[counter]] <-
+          estimate_rejection_probability(
+            n = n_current,
+            r = r,
+            d = d,
+            theta = theta,
+            R = R,
+            B = B,
+            alpha = alpha
+          )
+        
+        counter <- counter + 1
+      }
+    }
+  }
+  
+  power_results <- do.call(rbind, power_results)
+  rownames(power_results) <- NULL
+  
+  cat("\nEMPIRICAL POWER RESULTS: n =", n_current, "\n")
+  print(power_results)
+  
+  write.csv(
+    power_results,
+    paste0("Empirical_Power_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A3. POWER TABLES FOR DIFFERENT ALTERNATIVES
+  ###################################################################
+  
+  for (theta in theta_values) {
+    
+    cat("\n")
+    cat("============================================================\n")
+    cat("n =", n_current, "| LOCAL ALTERNATIVE =", theta, "\n")
+    cat("============================================================\n")
+    
+    temp <- power_results[
+      power_results$theta == theta,
+    ]
+    
+    print(temp)
+  }
+  
+  ###################################################################
+  ## A4. POWER TABLE FOR DIFFERENT POLYNOMIAL DEGREES
+  ###################################################################
+  
+  d_selected <- 1
+  
+  for (theta in theta_values) {
+    
+    temp <- power_results[
+      power_results$theta == theta &
+        power_results$d == d_selected,
+    ]
+    
+    temp <- temp[order(temp$r), ]
+    
+    cat("\n")
+    cat("============================================================\n")
+    cat(
+      "POWER BY POLYNOMIAL DEGREE:",
+      "n =", n_current,
+      "theta =", theta,
+      "d =", d_selected,
+      "\n"
+    )
+    cat("============================================================\n")
+    
+    print(
+      temp[
+        ,
+        c(
+          "r",
+          "rejection_probability",
+          "MCSE",
+          "lower_95",
+          "upper_95"
+        )
+      ]
+    )
+  }
+  
+  ###################################################################
+  ## A5. POWER MATRIX: POLYNOMIAL DEGREE BY ALTERNATIVE
+  ###################################################################
+  
+  theta_selected <- theta_values[2]
+  d_selected <- 1
+  
+  power_matrix <- subset(
+    power_results,
+    theta == theta_selected &
+      d == d_selected
+  )
+  
+  power_table <- reshape(
+    power_matrix[
+      ,
+      c("theta", "r", "rejection_probability")
+    ],
+    idvar = "theta",
+    timevar = "r",
+    direction = "wide"
+  )
+  
+  names(power_table) <- sub(
+    "rejection_probability.",
+    "r=",
+    names(power_table),
+    fixed = TRUE
+  )
+  
+  cat("\n")
+  cat("============================================================\n")
+  cat("POWER MATRIX: n =", n_current, "\n")
+  cat("============================================================\n")
+  
+  print(power_table)
+  
+  write.csv(
+    power_table,
+    paste0("Power_Matrix_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A6. PLOT: POWER VERSUS POLYNOMIAL DEGREE
+  ###################################################################
+  
+  n_selected <- n_current
+  theta_selected <- theta_values[2]
+  d_selected <- 1
+  
+  plot_data <- subset(
+    power_results,
+    theta == theta_selected &
+      d == d_selected
+  )
+  
+  plot_data <- plot_data[order(plot_data$r), ]
+  
+  plot(
+    plot_data$r,
+    plot_data$rejection_probability,
+    type = "b",
+    pch = 19,
+    lwd = 2,
+    ylim = c(0, 1),
+    xlab = "Polynomial Degree (r)",
+    ylab = "Empirical Power",
+    main = paste(
+      "Power versus Polynomial Degree",
+      "\nn =", n_current,
+      ", theta =", theta_selected,
+      ", d =", d_selected
+    )
+  )
+  
+  grid()
+  abline(h = alpha, lty = 2)
+  
+  ###################################################################
+  ## A7. SAVE POWER VERSUS DEGREE PLOT
+  ###################################################################
+  
+  png(
+    paste0("Power_vs_Degree_n_", n_current, ".png"),
+    width = 1000,
+    height = 700
+  )
+  
+  plot(
+    plot_data$r,
+    plot_data$rejection_probability,
+    type = "b",
+    pch = 19,
+    lwd = 2,
+    ylim = c(0, 1),
+    xlab = "Polynomial Degree (r)",
+    ylab = "Empirical Power",
+    main = paste(
+      "Power versus Polynomial Degree",
+      "\nn =", n_current,
+      ", theta =", theta_selected,
+      ", d =", d_selected
+    )
+  )
+  
+  grid()
+  abline(h = alpha, lty = 2)
+  dev.off()
+  
+  ###################################################################
+  ## A8. MONTE CARLO SUMMARY
+  ###################################################################
+  
+  cat("\n")
+  cat("############################################################\n")
+  cat("SIMULATION COMPLETED FOR n =", n_current, "\n")
+  cat("############################################################\n")
+  
+  cat("Monte Carlo replications:", R, "\n")
+  cat("Bootstrap replications:", B, "\n")
+  cat("Significance level:", alpha, "\n")
+  cat("Polynomial degrees:", r_values, "\n")
+  cat("Difference orders:", d_values, "\n")
+  cat("Alternative parameters:", theta_values, "\n")
+  
+  cat("\nOutput files generated for n =", n_current, "\n")
+  
+  cat(
+    paste0("1. Empirical_Size_n_", n_current, ".csv\n"),
+    paste0("2. Empirical_Power_n_", n_current, ".csv\n"),
+    paste0("3. Power_Matrix_n_", n_current, ".csv\n"),
+    paste0("4. Power_vs_Degree_n_", n_current, ".png\n")
+  )
+  
+  invisible(
+    list(
+      size_results = size_results,
+      power_results = power_results,
+      power_table = power_table
+    )
+  )
+}
+#####################################################################
+## SAMPLE-SIZE-WISE SIMULATION FUNCTION
+#####################################################################
+
+run_simulation_for_n <- function(n_current) {
+  
+  cat("\n")
+  cat("############################################################\n")
+  cat("SIMULATION FOR SAMPLE SIZE n =", n_current, "\n")
+  cat("############################################################\n")
+  
+  ###################################################################
+  ## A1. EMPIRICAL SIZE STUDY
+  ###################################################################
+  
+  size_results <- list()
+  counter <- 1
+  
+  for (r in r_values) {
+    
+    for (d in d_values) {
+      
+      cat(
+        "SIZE:",
+        "n =", n_current,
+        "r =", r,
+        "d =", d,
+        "\n"
+      )
+      
+      size_results[[counter]] <-
+        estimate_rejection_probability(
+          n = n_current,
+          r = r,
+          d = d,
+          theta = 0,
+          R = R,
+          B = B,
+          alpha = alpha
+        )
+      
+      counter <- counter + 1
+    }
+  }
+  
+  size_results <- do.call(rbind, size_results)
+  rownames(size_results) <- NULL
+  
+  size_results$size_distortion <-
+    size_results$rejection_probability - alpha
+  
+  size_results$absolute_size_distortion <-
+    abs(size_results$size_distortion)
+  
+  cat("\nEMPIRICAL SIZE RESULTS: n =", n_current, "\n")
+  print(size_results)
+  
+  write.csv(
+    size_results,
+    paste0("Empirical_Size_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A2. EMPIRICAL POWER STUDY
+  ###################################################################
+  
+  power_results <- list()
+  counter <- 1
+  
+  for (theta in theta_values) {
+    
+    for (r in r_values) {
+      
+      for (d in d_values) {
+        
+        cat(
+          "POWER:",
+          "n =", n_current,
+          "theta =", theta,
+          "r =", r,
+          "d =", d,
+          "\n"
+        )
+        
+        power_results[[counter]] <-
+          estimate_rejection_probability(
+            n = n_current,
+            r = r,
+            d = d,
+            theta = theta,
+            R = R,
+            B = B,
+            alpha = alpha
+          )
+        
+        counter <- counter + 1
+      }
+    }
+  }
+  
+  power_results <- do.call(rbind, power_results)
+  rownames(power_results) <- NULL
+  
+  cat("\nEMPIRICAL POWER RESULTS: n =", n_current, "\n")
+  print(power_results)
+  
+  write.csv(
+    power_results,
+    paste0("Empirical_Power_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A3. POWER TABLES FOR DIFFERENT ALTERNATIVES
+  ###################################################################
+  
+  for (theta in theta_values) {
+    
+    cat("\n")
+    cat("============================================================\n")
+    cat("n =", n_current, "| LOCAL ALTERNATIVE =", theta, "\n")
+    cat("============================================================\n")
+    
+    temp <- power_results[
+      power_results$theta == theta,
+    ]
+    
+    print(temp)
+  }
+  
+  ###################################################################
+  ## A4. POWER TABLE FOR DIFFERENT POLYNOMIAL DEGREES
+  ###################################################################
+  
+  d_selected <- 1
+  
+  for (theta in theta_values) {
+    
+    temp <- power_results[
+      power_results$theta == theta &
+        power_results$d == d_selected,
+    ]
+    
+    temp <- temp[order(temp$r), ]
+    
+    cat("\n")
+    cat("============================================================\n")
+    cat(
+      "POWER BY POLYNOMIAL DEGREE:",
+      "n =", n_current,
+      "theta =", theta,
+      "d =", d_selected,
+      "\n"
+    )
+    cat("============================================================\n")
+    
+    print(
+      temp[
+        ,
+        c(
+          "r",
+          "rejection_probability",
+          "MCSE",
+          "lower_95",
+          "upper_95"
+        )
+      ]
+    )
+  }
+  
+  ###################################################################
+  ## A5. POWER MATRIX: POLYNOMIAL DEGREE BY ALTERNATIVE
+  ###################################################################
+  
+  theta_selected <- theta_values[2]
+  d_selected <- 1
+  
+  power_matrix <- subset(
+    power_results,
+    theta == theta_selected &
+      d == d_selected
+  )
+  
+  power_table <- reshape(
+    power_matrix[
+      ,
+      c("theta", "r", "rejection_probability")
+    ],
+    idvar = "theta",
+    timevar = "r",
+    direction = "wide"
+  )
+  
+  names(power_table) <- sub(
+    "rejection_probability.",
+    "r=",
+    names(power_table),
+    fixed = TRUE
+  )
+  
+  cat("\n")
+  cat("============================================================\n")
+  cat("POWER MATRIX: n =", n_current, "\n")
+  cat("============================================================\n")
+  
+  print(power_table)
+  
+  write.csv(
+    power_table,
+    paste0("Power_Matrix_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A6. PLOT: POWER VERSUS POLYNOMIAL DEGREE
+  ###################################################################
+  
+  n_selected <- n_current
+  theta_selected <- theta_values[2]
+  d_selected <- 1
+  
+  plot_data <- subset(
+    power_results,
+    theta == theta_selected &
+      d == d_selected
+  )
+  
+  plot_data <- plot_data[order(plot_data$r), ]
+  
+  plot(
+    plot_data$r,
+    plot_data$rejection_probability,
+    type = "b",
+    pch = 19,
+    lwd = 2,
+    ylim = c(0, 1),
+    xlab = "Polynomial Degree (r)",
+    ylab = "Empirical Power",
+    main = paste(
+      "Power versus Polynomial Degree",
+      "\nn =", n_current,
+      ", theta =", theta_selected,
+      ", d =", d_selected
+    )
+  )
+  
+  grid()
+  abline(h = alpha, lty = 2)
+  
+  ###################################################################
+  ## A7. SAVE POWER VERSUS DEGREE PLOT
+  ###################################################################
+  
+  png(
+    paste0("Power_vs_Degree_n_", n_current, ".png"),
+    width = 1000,
+    height = 700
+  )
+  
+  plot(
+    plot_data$r,
+    plot_data$rejection_probability,
+    type = "b",
+    pch = 19,
+    lwd = 2,
+    ylim = c(0, 1),
+    xlab = "Polynomial Degree (r)",
+    ylab = "Empirical Power",
+    main = paste(
+      "Power versus Polynomial Degree",
+      "\nn =", n_current,
+      ", theta =", theta_selected,
+      ", d =", d_selected
+    )
+  )
+  
+  grid()
+  abline(h = alpha, lty = 2)
+  dev.off()
+  
+  ###################################################################
+  ## A8. MONTE CARLO SUMMARY
+  ###################################################################
+  
+  cat("\n")
+  cat("############################################################\n")
+  cat("SIMULATION COMPLETED FOR n =", n_current, "\n")
+  cat("############################################################\n")
+  
+  cat("Monte Carlo replications:", R, "\n")
+  cat("Bootstrap replications:", B, "\n")
+  cat("Significance level:", alpha, "\n")
+  cat("Polynomial degrees:", r_values, "\n")
+  cat("Difference orders:", d_values, "\n")
+  cat("Alternative parameters:", theta_values, "\n")
+  
+  cat("\nOutput files generated for n =", n_current, "\n")
+  
+  cat(
+    paste0("1. Empirical_Size_n_", n_current, ".csv\n"),
+    paste0("2. Empirical_Power_n_", n_current, ".csv\n"),
+    paste0("3. Power_Matrix_n_", n_current, ".csv\n"),
+    paste0("4. Power_vs_Degree_n_", n_current, ".png\n")
+  )
+  
+  invisible(
+    list(
+      size_results = size_results,
+      power_results = power_results,
+      power_table = power_table
+    )
+  )
+}
+
+#####################################################################
+## SAMPLE-SIZE-WISE SIMULATION FUNCTION
+#####################################################################
+
+run_simulation_for_n <- function(n_current) {
+  
+  cat("\n")
+  cat("############################################################\n")
+  cat("SIMULATION FOR SAMPLE SIZE n =", n_current, "\n")
+  cat("############################################################\n")
+  
+  ###################################################################
+  ## A1. EMPIRICAL SIZE STUDY
+  ###################################################################
+  
+  size_results <- list()
+  counter <- 1
+  
+  for (r in r_values) {
+    
+    for (d in d_values) {
+      
+      cat(
+        "SIZE:",
+        "n =", n_current,
+        "r =", r,
+        "d =", d,
+        "\n"
+      )
+      
+      size_results[[counter]] <-
+        estimate_rejection_probability(
+          n = n_current,
+          r = r,
+          d = d,
+          theta = 0,
+          R = R,
+          B = B,
+          alpha = alpha
+        )
+      
+      counter <- counter + 1
+    }
+  }
+  
+  size_results <- do.call(rbind, size_results)
+  rownames(size_results) <- NULL
+  
+  size_results$size_distortion <-
+    size_results$rejection_probability - alpha
+  
+  size_results$absolute_size_distortion <-
+    abs(size_results$size_distortion)
+  
+  cat("\nEMPIRICAL SIZE RESULTS: n =", n_current, "\n")
+  print(size_results)
+  
+  write.csv(
+    size_results,
+    paste0("Empirical_Size_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A2. EMPIRICAL POWER STUDY
+  ###################################################################
+  
+  power_results <- list()
+  counter <- 1
+  
+  for (theta in theta_values) {
+    
+    for (r in r_values) {
+      
+      for (d in d_values) {
+        
+        cat(
+          "POWER:",
+          "n =", n_current,
+          "theta =", theta,
+          "r =", r,
+          "d =", d,
+          "\n"
+        )
+        
+        power_results[[counter]] <-
+          estimate_rejection_probability(
+            n = n_current,
+            r = r,
+            d = d,
+            theta = theta,
+            R = R,
+            B = B,
+            alpha = alpha
+          )
+        
+        counter <- counter + 1
+      }
+    }
+  }
+  
+  power_results <- do.call(rbind, power_results)
+  rownames(power_results) <- NULL
+  
+  cat("\nEMPIRICAL POWER RESULTS: n =", n_current, "\n")
+  print(power_results)
+  
+  write.csv(
+    power_results,
+    paste0("Empirical_Power_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A3. POWER TABLES FOR DIFFERENT ALTERNATIVES
+  ###################################################################
+  
+  for (theta in theta_values) {
+    
+    cat("\n")
+    cat("============================================================\n")
+    cat("n =", n_current, "| LOCAL ALTERNATIVE =", theta, "\n")
+    cat("============================================================\n")
+    
+    temp <- power_results[
+      power_results$theta == theta,
+    ]
+    
+    print(temp)
+  }
+  
+  ###################################################################
+  ## A4. POWER TABLE FOR DIFFERENT POLYNOMIAL DEGREES
+  ###################################################################
+  
+  d_selected <- 1
+  
+  for (theta in theta_values) {
+    
+    temp <- power_results[
+      power_results$theta == theta &
+        power_results$d == d_selected,
+    ]
+    
+    temp <- temp[order(temp$r), ]
+    
+    cat("\n")
+    cat("============================================================\n")
+    cat(
+      "POWER BY POLYNOMIAL DEGREE:",
+      "n =", n_current,
+      "theta =", theta,
+      "d =", d_selected,
+      "\n"
+    )
+    cat("============================================================\n")
+    
+    print(
+      temp[
+        ,
+        c(
+          "r",
+          "rejection_probability",
+          "MCSE",
+          "lower_95",
+          "upper_95"
+        )
+      ]
+    )
+  }
+  
+  ###################################################################
+  ## A5. POWER MATRIX: POLYNOMIAL DEGREE BY ALTERNATIVE
+  ###################################################################
+  
+  theta_selected <- theta_values[2]
+  d_selected <- 1
+  
+  power_matrix <- subset(
+    power_results,
+    theta == theta_selected &
+      d == d_selected
+  )
+  
+  power_table <- reshape(
+    power_matrix[
+      ,
+      c("theta", "r", "rejection_probability")
+    ],
+    idvar = "theta",
+    timevar = "r",
+    direction = "wide"
+  )
+  
+  names(power_table) <- sub(
+    "rejection_probability.",
+    "r=",
+    names(power_table),
+    fixed = TRUE
+  )
+  
+  cat("\n")
+  cat("============================================================\n")
+  cat("POWER MATRIX: n =", n_current, "\n")
+  cat("============================================================\n")
+  
+  print(power_table)
+  
+  write.csv(
+    power_table,
+    paste0("Power_Matrix_n_", n_current, ".csv"),
+    row.names = FALSE
+  )
+  
+  ###################################################################
+  ## A6. PLOT: POWER VERSUS POLYNOMIAL DEGREE
+  ###################################################################
+  
+  n_selected <- n_current
+  theta_selected <- theta_values[2]
+  d_selected <- 1
+  
+  plot_data <- subset(
+    power_results,
+    theta == theta_selected &
+      d == d_selected
+  )
+  
+  plot_data <- plot_data[order(plot_data$r), ]
+  
+  plot(
+    plot_data$r,
+    plot_data$rejection_probability,
+    type = "b",
+    pch = 19,
+    lwd = 2,
+    ylim = c(0, 1),
+    xlab = "Polynomial Degree (r)",
+    ylab = "Empirical Power",
+    main = paste(
+      "Power versus Polynomial Degree",
+      "\nn =", n_current,
+      ", theta =", theta_selected,
+      ", d =", d_selected
+    )
+  )
+  
+  grid()
+  abline(h = alpha, lty = 2)
+  
+  ###################################################################
+  ## A7. SAVE POWER VERSUS DEGREE PLOT
+  ###################################################################
+  
+  png(
+    paste0("Power_vs_Degree_n_", n_current, ".png"),
+    width = 1000,
+    height = 700
+  )
+  
+  plot(
+    plot_data$r,
+    plot_data$rejection_probability,
+    type = "b",
+    pch = 19,
+    lwd = 2,
+    ylim = c(0, 1),
+    xlab = "Polynomial Degree (r)",
+    ylab = "Empirical Power",
+    main = paste(
+      "Power versus Polynomial Degree",
+      "\nn =", n_current,
+      ", theta =", theta_selected,
+      ", d =", d_selected
+    )
+  )
+  
+  grid()
+  abline(h = alpha, lty = 2)
+  dev.off()
+  
+  ###################################################################
+  ## A8. MONTE CARLO SUMMARY
+  ###################################################################
+  
+  cat("\n")
+  cat("############################################################\n")
+  cat("SIMULATION COMPLETED FOR n =", n_current, "\n")
+  cat("############################################################\n")
+  
+  cat("Monte Carlo replications:", R, "\n")
+  cat("Bootstrap replications:", B, "\n")
+  cat("Significance level:", alpha, "\n")
+  cat("Polynomial degrees:", r_values, "\n")
+  cat("Difference orders:", d_values, "\n")
+  cat("Alternative parameters:", theta_values, "\n")
+  
+  cat("\nOutput files generated for n =", n_current, "\n")
+  
+  cat(
+    paste0("1. Empirical_Size_n_", n_current, ".csv\n"),
+    paste0("2. Empirical_Power_n_", n_current, ".csv\n"),
+    paste0("3. Power_Matrix_n_", n_current, ".csv\n"),
+    paste0("4. Power_vs_Degree_n_", n_current, ".png\n")
+  )
+  
+  invisible(
+    list(
+      size_results = size_results,
+      power_results = power_results,
+      power_table = power_table
+    )
+  )
+}
+
