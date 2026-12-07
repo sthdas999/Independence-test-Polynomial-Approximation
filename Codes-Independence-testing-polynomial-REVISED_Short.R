@@ -943,3 +943,7 @@ run_simulation_for_n <- function(n_current) {
   )
 }
 
+run_simulation_for_n(100)
+run_simulation_for_n(200)
+run_simulation_for_n(300)
+run_simulation_for_n(500)
