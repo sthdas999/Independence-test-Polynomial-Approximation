@@ -10,6 +10,58 @@ d_values <- 1:4
 theta_values <- c(0.5, 1, 1.5, 2)
 R <- 1000       # Monte Carlo replications
 B <- 500        # Bootstrap replications
+cvm_statistic <- function(U, W) {
+  
+  N <- length(U)
+  
+  if (length(W) != N) {
+    stop("U and W must have the same length.")
+  }
+  
+  if (N < 2) {
+    stop("Insufficient observations for the CvM statistic.")
+  }
+  
+  ## Number of observations not exceeding each observed value
+  rank_U <- rank(
+    U,
+    ties.method = "max"
+  )
+  
+  rank_W <- rank(
+    W,
+    ties.method = "max"
+  )
+  
+  F_U <- rank_U / N
+  F_W <- rank_W / N
+  
+  ## Joint empirical distribution evaluated at observed pairs
+  ## Row i counts observations j satisfying:
+  ## U_j <= U_i and W_j <= W_i.
+  
+  joint_U <- outer(
+    U,
+    U,
+    FUN = function(x, y) y <= x
+  )
+  
+  joint_W <- outer(
+    W,
+    W,
+    FUN = function(x, y) y <= x
+  )
+  
+  F_joint <- rowSums(
+    joint_U & joint_W
+  ) / N
+  
+  G <- sqrt(N) * (
+    F_joint - F_U * F_W
+  )
+  
+  mean(G^2)
+}
 forward_difference <- function(Y, d) {
   
   if (d < 1 || d >= length(Y)) {
