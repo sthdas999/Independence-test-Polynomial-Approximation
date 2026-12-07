@@ -10,6 +10,20 @@ d_values <- 1:4
 theta_values <- c(0.5, 1, 1.5, 2)
 R <- 1000       # Monte Carlo replications
 B <- 500        # Bootstrap replications
+forward_difference <- function(Y, d) {
+  
+  if (d < 1 || d >= length(Y)) {
+    stop("Difference order must be between 1 and n-1.")
+  }
+  
+  W <- Y
+  
+  for (j in seq_len(d)) {
+    W <- diff(W)
+  }
+  
+  as.vector(W)
+}
 construct_UW <- function(U, Y, d) {
   
   W <- forward_difference(
