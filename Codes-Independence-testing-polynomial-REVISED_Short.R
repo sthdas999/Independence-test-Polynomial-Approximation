@@ -10,6 +10,53 @@ d_values <- 1:4
 theta_values <- c(0.5, 1, 1.5, 2)
 R <- 1000       # Monte Carlo replications
 B <- 500        # Bootstrap replications
+bootstrap_critical_value <- function(
+    U_ordered,
+    mhat_ordered,
+    d,
+    alpha = 0.05,
+    B = 500
+) {
+  
+  n_test <- length(mhat_ordered)
+  
+  T_boot <- numeric(B)
+  
+  for (b in seq_len(B)) {
+    
+    ## Independent errors under H0
+    epsilon_star <- rnorm(
+      n_test,
+      mean = 0,
+      sd = 1
+    )
+    
+    ## Bootstrap response under the null
+    Y_star <- mhat_ordered + epsilon_star
+    
+    ## Repeat the finite-difference construction
+    UW_star <- construct_UW(
+      U = U_ordered,
+      Y = Y_star,
+      d = d
+    )
+    
+    ## Bootstrap statistic
+    T_boot[b] <- cvm_statistic(
+      UW_star$U,
+      UW_star$W
+    )
+  }
+  
+  as.numeric(
+    quantile(
+      T_boot,
+      probs = 1 - alpha,
+      names = FALSE,
+      type = 8
+    )
+  )
+}
 cvm_statistic <- function(U, W) {
   
   N <- length(U)
