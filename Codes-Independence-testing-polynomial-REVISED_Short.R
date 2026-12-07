@@ -10,6 +10,60 @@ d_values <- 1:4
 theta_values <- c(0.5, 1, 1.5, 2)
 R <- 1000       # Monte Carlo replications
 B <- 500        # Bootstrap replications
+fit_polynomial <- function(train_data, test_Z, r) {
+  
+  z_train <- train_data$Z
+  y_train <- train_data$Y
+  
+  if (r >= length(z_train)) {
+    stop("Polynomial degree must be smaller than training sample size.")
+  }
+  
+  ## Orthogonal polynomial basis constructed from training data
+  poly_object <- poly(
+    z_train,
+    degree = r
+  )
+  
+  ## Training design matrix
+  P_train <- cbind(
+    Intercept = 1,
+    as.matrix(poly_object)
+  )
+  
+  ## Least-squares estimation
+  fit <- lm.fit(
+    x = P_train,
+    y = y_train
+  )
+  
+  beta_hat <- fit$coefficients
+  
+  if (anyNA(beta_hat) || any(!is.finite(beta_hat))) {
+    stop("Polynomial regression produced non-finite coefficients.")
+  }
+  
+  ## Evaluate the same polynomial basis on testing covariates
+  P_test <- cbind(
+    Intercept = 1,
+    as.matrix(
+      predict(
+        poly_object,
+        newdata = test_Z
+      )
+    )
+  )
+  
+  U_hat <- as.vector(
+    P_test %*% beta_hat
+  )
+  
+  list(
+    fitted = U_hat,
+    coefficients = beta_hat,
+    polynomial_object = poly_object
+  )
+}
 regression_function <- function(z) {
   sin(2 * pi * z)
 }
