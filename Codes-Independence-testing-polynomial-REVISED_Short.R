@@ -44,6 +44,98 @@ estimate_rejection_probability <- function(
     rejection[rep] <- result["reject"]
   }
     }
+one_replication <- function(
+    n,
+    r,
+    d,
+    theta = 0,
+    alpha = 0.05,
+    B = 500
+) {
+  
+  ###################################################################
+  ## 8.1 Independent training sample
+  ###################################################################
+  
+  train_data <- generate_data(
+    n = n,
+    theta = theta
+  )
+  
+  ###################################################################
+  ## 8.2 Independent testing sample
+  ###################################################################
+  
+  test_data <- generate_data(
+    n = n,
+    theta = theta
+  )
+  
+  ###################################################################
+  ## 8.3 Estimate polynomial regression function
+  ###################################################################
+  
+  poly_fit <- fit_polynomial(
+    train_data = train_data,
+    test_Z = test_data$Z,
+    r = r
+  )
+  
+  U <- poly_fit$fitted
+  
+  ###################################################################
+  ## 8.4 Order testing observations using Z only
+  ###################################################################
+  
+  ord <- order(test_data$Z)
+  
+  Z_ordered <- test_data$Z[ord]
+  
+  Y_ordered <- test_data$Y[ord]
+  
+  U_ordered <- U[ord]
+  
+  ###################################################################
+  ## 8.5 Observed statistic
+  ###################################################################
+  
+  UW <- construct_UW(
+    U = U_ordered,
+    Y = Y_ordered,
+    d = d
+  )
+  
+  T_observed <- cvm_statistic(
+    U = UW$U,
+    W = UW$W
+  )
+  
+  ###################################################################
+  ## 8.6 Null bootstrap critical value
+  ###################################################################
+  
+  critical_value <- bootstrap_critical_value(
+    U_ordered = U_ordered,
+    mhat_ordered = U_ordered,
+    d = d,
+    alpha = alpha,
+    B = B
+  )
+  
+  ###################################################################
+  ## 8.7 Rejection indicator
+  ###################################################################
+  
+  reject <- as.integer(
+    T_observed > critical_value
+  )
+  
+  c(
+    statistic = T_observed,
+    critical_value = critical_value,
+    reject = reject
+  )
+}
 run_simulation_for_n <- function(n_current) {
   
   cat("\n")
