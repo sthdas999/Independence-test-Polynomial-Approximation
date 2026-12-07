@@ -8,6 +8,8 @@ r_values <- 1:10
 d_values <- 1:4
 
 theta_values <- c(0.5, 1, 1.5, 2)
+R <- 1000       # Monte Carlo replications
+B <- 500        # Bootstrap replications
 estimate_rejection_probability <- function(
     n,
     r,
