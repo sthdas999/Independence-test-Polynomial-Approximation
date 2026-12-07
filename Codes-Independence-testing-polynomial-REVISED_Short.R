@@ -44,6 +44,23 @@ estimate_rejection_probability <- function(
     rejection[rep] <- result["reject"]
   }
     }
+generate_data <- function(n, theta = 0) {
+  
+  Z <- runif(n, min = -1, max = 1)
+  
+  eta <- rnorm(n)
+  
+  ## Local heteroscedastic alternative
+  epsilon <- exp(theta / sqrt(n) * Z) * eta
+  
+  Y <- regression_function(Z) + epsilon
+  
+  data.frame(
+    Z = Z,
+    Y = Y,
+    epsilon = epsilon
+  )
+}
 one_replication <- function(
     n,
     r,
