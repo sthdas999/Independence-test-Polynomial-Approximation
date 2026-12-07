@@ -10,6 +10,23 @@ d_values <- 1:4
 theta_values <- c(0.5, 1, 1.5, 2)
 R <- 1000       # Monte Carlo replications
 B <- 500        # Bootstrap replications
+construct_UW <- function(U, Y, d) {
+  
+  W <- forward_difference(
+    Y = Y,
+    d = d
+  )
+  
+  n_difference <- length(W)
+  
+  ## Associate each forward difference with its initial covariate
+  U_aligned <- U[seq_len(n_difference)]
+  
+  list(
+    U = U_aligned,
+    W = W
+  )
+}
 fit_polynomial <- function(train_data, test_Z, r) {
   
   z_train <- train_data$Z
