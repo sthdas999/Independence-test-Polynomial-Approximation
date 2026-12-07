@@ -41,6 +41,7 @@ estimate_rejection_probability <- function(
     
     rejection[rep] <- result["reject"]
   }
+    }
 run_simulation_for_n <- function(n_current) {
   
   cat("\n")
