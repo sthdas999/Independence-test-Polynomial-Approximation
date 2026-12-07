@@ -3,6 +3,11 @@
 ## SAMPLE-SIZE-WISE SIMULATION FUNCTION
 #####################################################################
 #n_values <- c(100, 200, 300, 500)
+r_values <- 1:10
+
+d_values <- 1:4
+
+theta_values <- c(0.5, 1, 1.5, 2)
 run_simulation_for_n <- function(n_current) {
   
   cat("\n")
