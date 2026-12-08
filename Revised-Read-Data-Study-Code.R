@@ -37,25 +37,49 @@ for (p in packages) {
 
 library(readr)
 
-############################################################
-# 2. READ THE WIND-PLANT DATA
-############################################################
+#####################################################################
+## 2. LOAD WIND PLANT DATA
+#####################################################################
 
-data_file <- "millerkeith2018data1.csv"
+data_url <- paste0(
+  "https://data.openei.org/files/499/",
+  "millerkeith2018data1.csv"
+)
 
-dat <- read_csv(
-  data_file,
+dat <- readr::read_csv(
+  data_url,
   show_col_types = FALSE
 )
 
-cat("\n============================================\n")
-cat("DATA INFORMATION\n")
-cat("============================================\n")
+## Required variables
+required_vars <- c(
+  "NetGENe_2016_MWe",
+  "InstCapMWi",
+  "Longitude",
+  "Latitude",
+  "AreaKM2"
+)
 
-cat("Observations:", nrow(dat), "\n")
-cat("Variables   :", ncol(dat), "\n\n")
+missing_vars <- setdiff(required_vars, names(dat))
 
-print(names(dat))
+if (length(missing_vars) > 0) {
+  stop(
+    "Missing required variables: ",
+    paste(missing_vars, collapse = ", ")
+  )
+}
+
+dat <- dat[, required_vars]
+
+## Retain complete finite observations
+dat <- dat[
+  complete.cases(dat) &
+    apply(dat, 1, function(x) all(is.finite(as.numeric(x)))),
+  ,
+  drop = FALSE
+]
+
+cat("Number of usable observations:", nrow(dat), "\n")
 
 ############################################################
 # 3. CHECK REQUIRED VARIABLES
